@@ -79,6 +79,7 @@ class FakeElement {
     this.classList = {
       add: () => {},
       remove: () => {},
+      toggle: () => {},
       contains: () => false,
     };
   }
@@ -117,6 +118,10 @@ class FakeElement {
 
   closest() {
     return this;
+  }
+
+  querySelectorAll(selector) {
+    return this.children.filter(child => selector === "." + child.className);
   }
 
   querySelector(selector) {

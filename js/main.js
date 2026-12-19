@@ -16,6 +16,12 @@ import {
   renderCharacter,
   saveCharacter,
 } from "./characters.js";
+import { analyseNumber, superpowers } from "./number-facts.js";
+import { createNumberShow } from "./number-show.js";
+import { createMissionControl } from "./mission-control.js";
+import { isSoundEnabled, setSoundEnabled, sounds } from "./sound.js";
+import { burstFrom } from "./confetti.js";
+import { createBlockTower } from "./block-tower.js";
 
 const resultEl = document.getElementById("result");
 const expressionEl = document.getElementById("expression");
@@ -32,17 +38,200 @@ const voiceReset = document.getElementById("voiceReset");
 const funBannerEl = document.getElementById("funBanner");
 const speakButton = document.querySelector(".key.speak");
 const characterOptions = document.getElementById("characterOptions");
+const seeButton = document.getElementById("seeButton");
+const powerBadge = document.getElementById("powerBadge");
+const missionStrip = document.getElementById("missionStrip");
+const missionToggle = document.getElementById("missionToggle");
+const soundToggle = document.getElementById("soundToggle");
+const blockTower = createBlockTower(document.getElementById("blockTower"));
 
 const state = createCalculatorState();
 const funBanner = createFunBannerController(funBannerEl);
 
+// Long numbers get a smaller font, so they keep every digit before falling back to "e" notation.
+function fitResultFont() {
+  if (!resultEl?.style?.setProperty) {
+    return;
+  }
+  const value = String(state.currentInput || state.lastResult || "0");
+  const wholeDigits = value.split(/[.e]/i)[0].replace(/\D/g, "").length;
+  const length = value.length + Math.floor(Math.max(0, wholeDigits - 1) / 3);
+  let fit = 1;
+  if (length > 26) {
+    fit = 0.36;
+  } else if (length > 20) {
+    fit = 0.42;
+  } else if (length > 16) {
+    fit = 0.5;
+  } else if (length > 13) {
+    fit = 0.58;
+  } else if (length > 10) {
+    fit = 0.68;
+  } else if (length > 7) {
+    fit = 0.82;
+  }
+  resultEl.style.setProperty("--fit", String(fit));
+}
+
 function renderDisplay() {
+  fitResultFont();
   updateDisplay(state, resultEl, expressionEl);
+  updateSeeButton();
+  blockTower.render(getShowableValue(), state.funModeEnabled);
+}
+
+// ---------- kid features: Number Show, Missions, sound ----------
+
+function speakLine(text) {
+  if (!text) {
+    return;
+  }
+  speakText({
+    text,
+    selectedVoiceName: state.selectedVoiceName,
+    voiceSettings: state.voiceSettings,
+    speakButton: document.querySelector(".key.speak"),
+    speechSynthesis: window.speechSynthesis,
+    SpeechSynthesisUtteranceCtor: globalThis.SpeechSynthesisUtterance,
+  });
+}
+
+function stopSpeaking() {
+  window.speechSynthesis?.cancel?.();
+}
+
+const numberShow = typeof document.createElement === "function" && document.body
+  ? createNumberShow({ speak: speakLine, stopSpeaking, numberToWords })
+  : null;
+
+const missionControl = createMissionControl({
+  strip: missionStrip,
+  toggleButton: missionToggle,
+  speak: speakLine,
+});
+
+// The value the Number Show should present, or null when the display is mid-entry.
+function getShowableValue() {
+  const value = state.currentInput || state.lastResult || "0";
+  if (value === "-" || /e-?$/i.test(value)) {
+    return null;
+  }
+  return value;
+}
+
+function updateSeeButton() {
+  if (!seeButton) {
+    return;
+  }
+  seeButton.hidden = !numberShow || getShowableValue() === null;
+}
+
+function showPowerBadge(analysis) {
+  if (!powerBadge) {
+    return;
+  }
+  powerBadge.classList?.remove("is-visible");
+  powerBadge.hidden = true;
+  if (!state.funModeEnabled) {
+    return;
+  }
+  let label = null;
+  if (analysis.kind === "infinity" || analysis.kind === "negative_infinity") {
+    label = "♾️ Infinity!";
+  } else if (analysis.kind === "mystery") {
+    label = "❓ Mystery";
+  } else {
+    const [top] = superpowers(analysis);
+    if (top) {
+      label = `${top.emoji} ${top.title}`;
+    }
+  }
+  if (!label) {
+    return;
+  }
+  powerBadge.textContent = label;
+  powerBadge.hidden = false;
+  void powerBadge.offsetWidth;
+  powerBadge.classList?.add("is-visible");
+}
+
+function hidePowerBadge() {
+  if (powerBadge) {
+    powerBadge.hidden = true;
+  }
+}
+
+// Runs after every "=". Returns true if something already spoke.
+function afterEquals(tokens, resultString) {
+  state.lastEvaluatedTokens = [...tokens];
+  const analysis = analyseNumber(resultString);
+  showPowerBadge(analysis);
+  seeButton?.classList?.remove("is-calling");
+  void seeButton?.offsetWidth;
+  seeButton?.classList?.add("is-calling");
+  if (state.funModeEnabled) {
+    if (analysis.facts.prime === true || analysis.kind !== "number") {
+      sounds.sparkle();
+    }
+    burstFrom(resultEl, { amount: 24, spread: 0.9, power: 0.7 });
+  }
+  return missionControl ? missionControl.handleEquals({ tokens, result: resultString }) : false;
+}
+
+function openNumberShow() {
+  const value = getShowableValue();
+  if (!numberShow || value === null) {
+    return;
+  }
+  const tokens = state.lastAction === "equals" && !state.currentInput ? state.lastEvaluatedTokens : [];
+  numberShow.open({ result: value, tokens });
+}
+
+if (seeButton) {
+  seeButton.addEventListener("click", (event) => {
+    event.stopPropagation?.();
+    openNumberShow();
+  });
+}
+
+function applySoundToggle(enabled) {
+  if (!soundToggle) {
+    return;
+  }
+  soundToggle.textContent = enabled ? "🔊" : "🔇";
+  soundToggle.setAttribute("aria-pressed", String(enabled));
+  soundToggle.setAttribute("aria-label", enabled ? "Sound on" : "Sound off");
+}
+
+if (soundToggle) {
+  applySoundToggle(isSoundEnabled());
+  soundToggle.addEventListener("click", () => {
+    setSoundEnabled(!isSoundEnabled());
+    applySoundToggle(isSoundEnabled());
+    if (isSoundEnabled()) {
+      sounds.equals();
+    }
+  });
+}
+
+function playKeySound(action, value) {
+  if (action === "digit") {
+    sounds.digit(value);
+  } else if (action === "operator") {
+    sounds.operator(value);
+  } else if (action === "equals") {
+    sounds.equals();
+  } else if (action === "clear") {
+    sounds.clear();
+  } else if (action === "backspace" || action === "toggle-sign") {
+    sounds.back();
+  }
 }
 
 function clearSpecialMathFeedback() {
   state.lastSpecialContext = null;
   funBanner.hideFunBanner();
+  hidePowerBadge();
 }
 
 function updateHistory() {
@@ -188,6 +377,7 @@ function applyFunMode(enabled) {
   if (!enabled) {
     clearSpecialMathFeedback();
   }
+  blockTower.render(getShowableValue(), enabled);
 }
 
 function resetVoiceSettings() {
@@ -484,7 +674,8 @@ function handleEquals() {
     state.lastAction = "equals";
     renderDisplay();
 
-    if (state.lastSpecialContext) {
+    const alreadySpoke = afterEquals(evaluatedTokens, resultString);
+    if (state.lastSpecialContext && !alreadySpoke) {
       speakCurrent(true);
     }
   } catch (error) {
@@ -495,7 +686,8 @@ function handleEquals() {
     applySpecialContext(evaluatedTokens, state.lastResult);
     renderDisplay();
 
-    if (state.lastSpecialContext) {
+    const alreadySpoke = afterEquals(evaluatedTokens, state.lastResult);
+    if (state.lastSpecialContext && !alreadySpoke) {
       speakCurrent(true);
     }
   }
@@ -540,6 +732,7 @@ if (keypad) {
 
     const action = button.dataset.action;
     const value = button.dataset.value;
+    playKeySound(action, value);
 
     if (action === "digit") {
       handleDigit(value);
@@ -661,10 +854,29 @@ buildCharacterPicker();
 applyCharacter(getStoredCharacter());
 refreshVoiceList();
 
+const KEY_SOUND_ACTIONS = {
+  "+": ["operator", "+"],
+  "-": ["operator", "-"],
+  "*": ["operator", "*"],
+  "/": ["operator", "/"],
+  Enter: ["equals"],
+  "=": ["equals"],
+  Backspace: ["backspace"],
+  Escape: ["clear"],
+};
+
 document.addEventListener("keydown", (event) => {
+  if (numberShow?.isOpen()) {
+    return;
+  }
   if (event.key >= "0" && event.key <= "9") {
+    sounds.digit(event.key);
     handleDigit(event.key);
     return;
+  }
+  const keySound = KEY_SOUND_ACTIONS[event.key];
+  if (keySound) {
+    playKeySound(...keySound);
   }
 
   if (event.key === ".") {

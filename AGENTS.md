@@ -7,10 +7,20 @@
 - `style.css`: layout, keypad grid, and responsive styling.
 - `app.js`: calculator state, expression evaluation (`decimal.js`), history, keyboard support, and speech synthesis.
 
+## Kid features (js/)
+- `number-facts.js`: pure number analysis (prime, square, triangle, place value, counting time). BigInt, no DOM.
+- `number-show.js`: the "See it!" full-screen narrated Number Show. Scenes are data (`buildScenes`), then rendered.
+- `missions.js` (pure definitions and checks) and `mission-control.js` (the mission strip UI, stars and ranks).
+- `sound.js` (Web Audio synth, no audio files) and `confetti.js` (canvas bursts, off under reduced motion).
+- `block-tower.js`: live picture on the display. 1 to 99 shows ten-sticks and cubes; 100 and up shows the digit count and size name ("tens of millions"). Off when Fun Mode is off.
+- `main.js` `fitResultFont` shrinks the answer font for long numbers so they keep every digit before falling back to "e" notation.
+- Everything works offline. New modules must start safely when page elements are missing (the Node harness uses a thin fake DOM).
+
 ## Run and validate
 - Open `index.html` in a browser for manual testing.
 - If you need a local server, use: `python3 -m http.server` from repo root.
-- No formal automated test suite is configured; validate by manual scenarios.
+- Run every check: `for f in scripts/*.js; do node "$f" || echo "FAILED $f"; done`.
+- `scripts/validate-number-show.js` covers number facts, every mission's intended solution, and narration wording.
 
 ## Manual test checklist
 - Arithmetic precedence: `2 + 3 * 4 = 14`.

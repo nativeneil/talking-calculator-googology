@@ -19,5 +19,6 @@ export function createCalculatorState() {
     },
     funModeEnabled: true,
     lastSpecialContext: null,
+    lastEvaluatedTokens: [],
   };
 }

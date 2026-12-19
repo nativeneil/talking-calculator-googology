@@ -50,7 +50,42 @@
         <div class="version-label">v1.5.1</div>
       </div>
       </div>
+      <div class="kid-bar">
+        <button class="kid-button kid-missions" id="missionToggle" type="button" aria-pressed="false" aria-label="Missions">
+          <span aria-hidden="true">🎯</span>
+          <span class="kid-button-text">Missions</span>
+          <span class="kid-stars" aria-hidden="true">⭐<span data-toggle-stars>0</span></span>
+        </button>
+        <button class="kid-button kid-sound" id="soundToggle" type="button" aria-pressed="true" aria-label="Sound on">🔊</button>
+      </div>
+
+      <section class="mission-strip" id="missionStrip" aria-live="polite" hidden>
+        <button class="mission-emoji" type="button" data-mission-emoji aria-label="Hear the mission again">🍎</button>
+        <div class="mission-body">
+          <button class="mission-text" type="button" data-mission-text>Make 5 with a sum</button>
+          <div class="mission-meta">
+            <span data-mission-count>Mission 1 of 25</span>
+            <span class="mission-rank" data-mission-rank>🧑‍🚀 Number Cadet</span>
+            <span class="mission-stars" data-mission-stars>⭐ 0</span>
+          </div>
+        </div>
+        <div class="mission-actions">
+          <button class="mission-action" type="button" data-mission-hear aria-label="Hear the mission">🔊</button>
+          <button class="mission-action" type="button" data-mission-hint aria-label="Get a clue">💡</button>
+          <button class="mission-action" type="button" data-mission-skip aria-label="Skip this mission">⏭️</button>
+        </div>
+        <div class="mission-progress" aria-hidden="true"><span data-mission-progress></span></div>
+        <div class="mission-toast" data-mission-toast hidden></div>
+      </section>
+
       <header class="display">
+        <div class="display-tools">
+          <button class="see-button" id="seeButton" type="button" aria-label="See this number come alive">
+            <span aria-hidden="true">🔭</span> See it!
+          </button>
+          <span class="power-badge" id="powerBadge" hidden></span>
+        </div>
+        <div class="block-tower" id="blockTower" aria-hidden="true"></div>
         <div class="result" id="result">0</div>
         <div class="expression" id="expression"></div>
         <div id="funBanner" class="fun-banner" hidden aria-live="polite"></div>

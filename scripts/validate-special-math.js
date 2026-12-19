@@ -110,7 +110,7 @@ const { pathToFileURL } = require("url");
       expected: {
         kind: "indeterminate",
         subtype: "infinity_times_zero",
-        speech: "unknown number - error error error",
+        speechIn: specialMathPhrases.LESSON_INDETERMINATE,
         bannerIn: specialMathPhrases.LESSON_INDETERMINATE,
       },
     },
@@ -152,7 +152,7 @@ const { pathToFileURL } = require("url");
       input: { tokenList: ["2", "/", "("], resultString: "Error" },
       expected: {
         kind: "error",
-        speech: "unknown number - error error error",
+        speechIn: specialMathPhrases.LESSON_INDETERMINATE,
         bannerIn: specialMathPhrases.LESSON_INDETERMINATE,
       },
     },
@@ -183,7 +183,7 @@ const { pathToFileURL } = require("url");
           continue;
         }
         if (key === "speechIn") {
-          if (!Array.isArray(expectedValue) || !expectedValue.includes(actual.speech)) {
+          if (!Array.isArray(expectedValue) || !expectedValue.includes(actual.speech) || actual.speech !== actual.banner) {
             pass = false;
             break;
           }

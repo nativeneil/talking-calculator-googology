@@ -7,23 +7,31 @@ const { pathToFileURL } = require("url");
   const speechUrl = `${pathToFileURL(path.resolve("js/speech.js")).href}?test=${Date.now()}`;
   const wordsUrl = `${pathToFileURL(path.resolve("js/number-words.js")).href}?test=${Date.now()}`;
 
-  const { buildSpeechText, MEME_SIXTY_SEVEN_SPEECH } = await import(speechUrl);
+  const { buildSpeechText } = await import(speechUrl);
   const { numberToWords } = await import(wordsUrl);
 
+  const { classifySpecialMath } = await import("../js/special-math.js");
+
+  // The classifier supplies the banner lesson. The speech layer decides what
+  // to say on equals and what to say when the user presses Speak afterwards.
+  function specialCases(name, tokenList, result, automatic, manual) {
+    const specialContext = classifySpecialMath({ tokenList, resultString: result });
+    const input = { currentInput: "", lastResult: result, displayText: result, specialContext, numberToWords };
+    return [
+      { name: name + " on equals", input: { ...input, isAutoSpeak: true }, expected: automatic(specialContext.banner) },
+      { name: name + " on first Speak", input, expected: manual },
+    ];
+  }
+
+  const errorLine = "unknown number - error error error";
+  const errorLesson = (banner) => errorLine + ". " + banner;
   const cases = [
-    {
-      name: "special context overrides raw value",
-      input: {
-        currentInput: "",
-        lastResult: "Infinity",
-        displayText: "Infinity",
-        specialContext: {
-          speech: "infinity",
-        },
-        numberToWords,
-      },
-      expected: "infinity",
-    },
+    ...specialCases("infinity", ["1", "/", "0"], "Infinity", banner => banner, "infinity"),
+    ...specialCases("negative infinity", ["-1", "/", "0"], "-Infinity", banner => banner, "negative infinity"),
+    ...specialCases("indeterminate", ["Infinity", "*", "0"], "NaN", errorLesson, errorLine),
+    ...specialCases("error", ["2", "/", "("], "Error", errorLesson, errorLine),
+    ...specialCases("6x7", ["6", "*", "7"], "42", () => "six seven", "six seven forty two"),
+    ...specialCases("67", ["60", "+", "7"], "67", () => "six seven", "six seven sixty seven"),
     {
       name: "positive infinity",
       input: {
@@ -104,28 +112,16 @@ const { pathToFileURL } = require("url");
       expected: "six seven six hundred and seventy one",
     },
     {
-      name: "6x7=42 with specialContext says six seven",
-      input: {
-        currentInput: "",
-        lastResult: "42",
-        displayText: "42",
-        specialContext: { speech: "six seven" },
-        funModeEnabled: true,
-        numberToWords,
-      },
-      expected: "six seven",
-    },
-    {
       name: "special context wins over generic 67 fun speech",
       input: {
         currentInput: "",
         lastResult: "67",
         displayText: "67",
-        specialContext: { speech: "Pi party! 3.14159... keeps circling forever." },
+        specialContext: { kind: "constant", speech: "Pi party! 3.14159... keeps circling forever." },
         funModeEnabled: true,
         numberToWords,
       },
-      expected: "Pi party! 3.14159... keeps circling forever.",
+      expected: "sixty seven. Pi party! 3.14159... keeps circling forever.",
     },
     {
       name: "67 uses normal speech when fun mode off",
